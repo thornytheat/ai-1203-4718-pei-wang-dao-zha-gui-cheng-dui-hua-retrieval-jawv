@@ -446,6 +446,40 @@ class ProcedureVersionIndex:
                 return None
             return dict(row)
 
+    def get_clause_document(self, clause_id: str) -> ClauseDocument | None:
+        """按 clause_id 取回条款全文与其所属版本当前状态（供交接单签发快照冻结原文）。"""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT c.clause_id, c.clause_no, c.text, c.equipment_tags_json,
+                       c.exposure_rank, c.procedure_code AS clause_procedure_code,
+                       c.version_label AS clause_version_label,
+                       v.status AS version_status, v.substation_id, v.category,
+                       v.clearance, v.procedure_code AS version_procedure_code,
+                       v.version_label AS version_version_label
+                FROM procedure_clauses c
+                JOIN procedure_versions v
+                  ON c.procedure_code = v.procedure_code AND c.version_label = v.version_label
+                WHERE c.clause_id = ?
+                """,
+                (clause_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            return ClauseDocument(
+                clause_id=str(row["clause_id"]),
+                procedure_code=str(row["version_procedure_code"] or row["clause_procedure_code"]),
+                version_label=str(row["version_version_label"] or row["clause_version_label"]),
+                substation_id=str(row["substation_id"]),
+                category=str(row["category"]),
+                clearance=str(row["clearance"]),
+                clause_no=str(row["clause_no"]),
+                text=str(row["text"]),
+                equipment_tags=tuple(json.loads(row["equipment_tags_json"])),
+                exposure_rank=int(row["exposure_rank"]),
+                status=str(row["version_status"]),
+            )
+
     @staticmethod
     def _hydrate_version(conn: sqlite3.Connection, row: sqlite3.Row) -> ProcedureVersion:
         clause_rows = conn.execute(

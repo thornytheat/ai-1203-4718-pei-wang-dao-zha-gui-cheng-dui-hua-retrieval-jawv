@@ -10,13 +10,14 @@
 - **前置权限过滤**：在多路召回评分前先依据变电站分级 ACL 矩阵裁决操作员可见范围，防止未授权受控规程进入候选池。
 - **版本与权限失效自动重检**：当规程升版、作废、授权撤销或检索配置哈希变化时，自动作废会话历史旧引用并触发重检。
 - **证据锚点与拒识门控**：每条操作依据附带规程编码、版本号、条款号与精确原文字符区间；分布外输入与无依据查询显式拒答。
+- **值班交接单导出（M8 `duty_handover`）**：从问答台账导出值班交接单，按接班人 ACL 范围过滤越权条款（导出期可收回接班权限并落账），逐条标注引证是否仍可复核；识别“条款仍现行但依赖前提已失效”的答复并标记需重新检索；签发以幂等键/单据号去重，回执丢失重试不重复签发；签发时冻结引证全文快照，规程换版后有权复核人仍可还原签发时采用的引证。提供 JSON + 中文 Markdown 交接单、`export-handover`/`review-handover`/`demo-handover` CLI 与 `/api/handover/*` HTTP 接口。
 
 ## 目录结构
 
-- `src/grid_dispatch_rag/`：核心源码包与 7 个独立业务子包
+- `src/grid_dispatch_rag/`：核心源码包与 8 个独立业务子包（M1–M7 + M8 `duty_handover` 值班交接单，另提供 `handover`/`shift_handover`/`handover_sheet` 等兼容别名包）
 - `configs/`：`retrieval_policy.json` 与 `substation_catalog.json`
-- `sample_data/`：变电站权限矩阵、规程版本、多轮对话及异常对抗样例
-- `tests/`：7 个子模块独立单元测试与端到端工作流测试
+- `sample_data/`：变电站权限矩阵、规程版本、多轮对话、异常对抗样例与 `handover_cases.json`/`handover_premises.json` 交接演练样例
+- `tests/`：7 个子模块独立单元测试、交接单专项测试与端到端工作流测试
 - `docs/`：`DEPTH.md` 与 `SPEC.md`
 
 ## 快速开始
@@ -37,6 +38,31 @@ PYTHONPATH=src python3 -m grid_dispatch_rag demo-normal
 
 ```bash
 PYTHONPATH=src python3 -m grid_dispatch_rag demo-dirty
+```
+
+### 3.1 运行值班交接单全链路演练（权限收回/幂等签发/前提失效/换版还原）
+
+```bash
+PYTHONPATH=src python3 -m grid_dispatch_rag demo-handover
+```
+
+从已有台账导出并签发交接单（可重复执行；同一 `--idempotency-key` 重试不重复签发）：
+
+```bash
+PYTHONPATH=src python3 -m grid_dispatch_rag \
+  --db-path runtime_data/grid_dispatch_rag.sqlite \
+  export-handover --session-id SESS-DC-20261203-01 \
+  --successor-id OP-NANQIAO-03 --exporter-id OP-DONGCHENG-01 \
+  --as-of 2026-12-04T09:00:00Z --idempotency-key HO-MANUAL-001 \
+  --revoke-rule ACL-HO-TEMP-BZT --output runtime_data/handover.json \
+  --markdown-output runtime_data/handover.md --markdown
+```
+
+规程换版后由有权复核人还原签发快照：
+
+```bash
+PYTHONPATH=src python3 -m grid_dispatch_rag review-handover \
+  --handover-id HO-20261204-XXXXXXXXXXXX --reviewer-id OP-CHIEF-09
 ```
 
 ### 4. 启动纯标准库 HTTP API 服务

@@ -1,0 +1,15 @@
+{
+  "premises": [
+    {
+      "premise_id": "PRE-SAMPLE-GND-TESTER",
+      "title": "验电器定期试验合格（样例前提）",
+      "description": "bootstrap 样例：CL-GND-201-V12 接地引证依赖的验电器合格前提，长期有效。",
+      "status": "ACTIVE",
+      "valid_from": "2026-01-01T00:00:00Z",
+      "valid_to": "2027-12-31T23:59:59Z",
+      "clause_ids": ["CL-GND-201-V12"],
+      "source": "sample_data"
+    }
+  ],
+  "premise_links": {}
+}

@@ -1,0 +1,218 @@
+{
+  "session_id": "SESS-HANDOVER-20261204",
+  "as_of": "2026-12-04T09:00:00Z",
+  "exporter_operator_id": "OP-DONGCHENG-01",
+  "successor_operator_id": "OP-SUCC-DC-02",
+  "successor_role": "SHIFT_OPERATOR",
+  "reviewer_operator_id": "OP-CHIEF-09",
+  "stranger_operator_id": "OP-STRANGER-99",
+  "idempotency_key": "HO-DEMO-SESS-HANDOVER-20261204",
+  "post_revision_idempotency_key": "HO-DEMO-POST-REV-20261204",
+  "revoke_rule_ids": ["ACL-HO-TEMP-BZT"],
+  "output_basename": "handover_SESS-HANDOVER-20261204",
+  "extra_acl_rules": [
+    {
+      "rule_id": "ACL-HO-SUCC-BASE",
+      "operator_id": "OP-SUCC-DC-02",
+      "role": "SHIFT_OPERATOR",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "region": "EAST",
+      "max_clearance": "STATION_OPS",
+      "allowed_categories": ["BUS_TRANSFER", "GROUNDING"],
+      "effect": "ALLOW",
+      "priority": 60,
+      "note": "接班人东城35kV站日常交接后的基础授权（母线倒闸与接地）"
+    },
+    {
+      "rule_id": "ACL-HO-TEMP-BZT",
+      "operator_id": "OP-SUCC-DC-02",
+      "role": "SHIFT_OPERATOR",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "region": "EAST",
+      "max_clearance": "STATION_OPS",
+      "allowed_categories": ["BZT_CONTROL"],
+      "effect": "ALLOW",
+      "priority": 70,
+      "note": "交接期间临时授予接班人备自投条款查阅权，导出交接单时按规程收回"
+    }
+  ],
+  "premises": [
+    {
+      "premise_id": "PRE-HO-GND-TESTER",
+      "title": "10kV声光验电器合格且在试验有效期内",
+      "description": "验电前确认验电器电压等级匹配、外观完好且定期试验标签在有效期内，并已在带电体上验证验电器良好。",
+      "status": "ACTIVE",
+      "valid_from": "2026-01-01T00:00:00Z",
+      "valid_to": "2027-01-01T00:00:00Z",
+      "clause_ids": ["CL-GND-201-V12"],
+      "source": "handover_demo"
+    },
+    {
+      "premise_id": "PRE-HO-BZT-CONFIRM",
+      "title": "母联备自投压板现场状态确认单（临时措施）",
+      "description": "倒母线前需由现场值班员确认备自投压板编号与运行方式单一致；该确认单有效期截至2026-12-03 08:00Z，交接基准时刻已过期。",
+      "status": "ACTIVE",
+      "valid_from": "2026-11-01T00:00:00Z",
+      "valid_to": "2026-12-03T08:00:00Z",
+      "clause_ids": ["CL-BUS-101-V2"],
+      "source": "handover_demo"
+    }
+  ],
+  "extra_procedures": [
+    {
+      "procedure_code": "DL-OP-35KV-BZT",
+      "version_label": "v1.0",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "category": "BZT_CONTROL",
+      "clearance": "STATION_OPS",
+      "status": "ACTIVE",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_to": null,
+      "title": "东城35kV站10kV备自投装置投退操作规程",
+      "clauses": [
+        {
+          "clause_id": "CL-HO-BZT-CTRL",
+          "clause_no": "6.1.1",
+          "equipment_tags": ["BZT", "BZT_PRESSURE_PLATE"],
+          "exposure_rank": 2,
+          "text": "投退10kV母联备自投装置前，须核对备自投压板编号与运行方式单一致，在本站值班长监护下按操作票顺序切换压板，并记录装置动作信号与压板实际位置。"
+        }
+      ]
+    },
+    {
+      "procedure_code": "DL-OP-HO-BUS-LOAD",
+      "version_label": "v1.0",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "category": "BUS_TRANSFER",
+      "clearance": "STATION_OPS",
+      "status": "ACTIVE",
+      "effective_from": "2025-06-01T00:00:00Z",
+      "effective_to": null,
+      "title": "东城35kV站母线负荷转供规程（签发时旧版）",
+      "clauses": [
+        {
+          "clause_id": "CL-HO-LOAD-OLD",
+          "clause_no": "3.1.1",
+          "equipment_tags": ["10kV_BUS_I", "10kV_BUS_II", "BUS_TIE_100"],
+          "exposure_rank": 2,
+          "text": "母线负荷转供时，确认母联断路器在合位后可逐路倒换间隔，旧版未要求逐相核对三相电流平衡与红外测温。"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "turn_no": 1,
+      "operator_id": "OP-DONGCHENG-01",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "query": "112东城线转检修前，验电和挂接地线的顺序有什么硬性要求？",
+      "rewritten_query": "112东城线转检修前验电与挂接地线顺序",
+      "equipment_tags": ["FEEDER_112", "GROUND_SWITCH", "TESTER_10KV"],
+      "answer_status": "ANSWERED",
+      "answer_text": "1. 112东城线转检修前，须确认断路器及线路侧隔离开关分闸，使用合格验电器逐相验明无电压后，先接接地端、后挂导体端装设临时接地线，并合上1127接地刀闸。",
+      "calibrated_confidence": 0.78,
+      "clause": {
+        "clause_id": "CL-GND-201-V12",
+        "procedure_code": "DL-OP-35KV-GND",
+        "version_label": "v1.2",
+        "clause_no": "5.1.1",
+        "sentence": "使用合格10kV声光验电器在三相逐相验明确无电压后，先接接地端、后挂导体端装设临时接地线，并合上1127接地刀闸。",
+        "quoted_excerpt": "使用合格10kV声光验电器在三相逐相验明确无电压后，先接接地端、后挂导体端装设临时接地线"
+      }
+    },
+    {
+      "turn_no": 2,
+      "operator_id": "OP-DONGCHENG-01",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "query": "10kV II段母线倒母线前，100母联备自投压板怎么操作？",
+      "rewritten_query": "10kV II段母线倒母线前退出100母联备自投压板步骤",
+      "equipment_tags": ["10kV_BUS_II", "BUS_TIE_100", "BZT"],
+      "answer_status": "ANSWERED",
+      "answer_text": "1. 倒母线前必须先退出10kV母联备自投压板，再合上100母联断路器并取下母联控制电源熔断器，确认电流平衡后方可操作隔离开关。",
+      "calibrated_confidence": 0.74,
+      "clause": {
+        "clause_id": "CL-BUS-101-V2",
+        "procedure_code": "DL-OP-35KV-BUS",
+        "version_label": "v2.0",
+        "clause_no": "4.2.1",
+        "sentence": "10kV II段母线倒母线操作前，必须先退出10kV母联备自投压板，再合上100母联断路器并取下母联控制电源熔断器，确认母联开关在合位且电流平衡后，方可拉开对应隔离开关。",
+        "quoted_excerpt": "必须先退出10kV母联备自投压板，再合上100母联断路器并取下母联控制电源熔断器"
+      }
+    },
+    {
+      "turn_no": 3,
+      "operator_id": "OP-DONGCHENG-01",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "query": "备自投装置整定投退压板的操作要求是什么？",
+      "rewritten_query": "备自投装置整定投退压板操作要求",
+      "equipment_tags": ["BZT", "BZT_PRESSURE_PLATE"],
+      "answer_status": "ANSWERED",
+      "answer_text": "1. 投退备自投压板前须核对压板编号与运行方式单一致，在值班长监护下按操作票顺序切换，并记录动作信号。",
+      "calibrated_confidence": 0.69,
+      "clause": {
+        "clause_id": "CL-HO-BZT-CTRL",
+        "procedure_code": "DL-OP-35KV-BZT",
+        "version_label": "v1.0",
+        "clause_no": "6.1.1",
+        "sentence": "投退10kV母联备自投装置前，须核对备自投压板编号与运行方式单一致，在本站值班长监护下按操作票顺序切换压板，并记录装置动作信号与压板实际位置。",
+        "quoted_excerpt": "须核对备自投压板编号与运行方式单一致，在本站值班长监护下按操作票顺序切换压板"
+      }
+    },
+    {
+      "turn_no": 4,
+      "operator_id": "OP-CHIEF-09",
+      "substation_id": "SUB-110KV-SHUNING",
+      "query": "枢纽110kV中心站1号主变失压时，紧急解列怎么操作1101断路器？",
+      "rewritten_query": "枢纽110kV中心站1号主变失压紧急解列1101断路器",
+      "equipment_tags": ["MAIN_XFMR_1", "ISLAND_RELAY", "BREAKER_1101"],
+      "answer_status": "ANSWERED",
+      "answer_text": "1. 主变失压时须由地调值班长下达紧急解列令，断开1101断路器并投入低频减载闭锁压板，严禁未经地调许可自行合环倒送电。",
+      "calibrated_confidence": 0.83,
+      "clause": {
+        "clause_id": "CL-SN-901-V3",
+        "procedure_code": "DL-OP-110KV-EMERG",
+        "version_label": "v3.0",
+        "clause_no": "9.1.1",
+        "sentence": "枢纽110kV中心站1号主变失压时，须由地调值班长下达紧急解列令，断开1101断路器并投入低频减载闭锁压板，严禁未经地调许可自行合环倒送电。",
+        "quoted_excerpt": "须由地调值班长下达紧急解列令，断开1101断路器并投入低频减载闭锁压板"
+      }
+    },
+    {
+      "turn_no": 5,
+      "operator_id": "OP-DONGCHENG-01",
+      "substation_id": "SUB-35KV-DONGCHENG",
+      "query": "母线负荷转供时对母联操作有什么要求？",
+      "rewritten_query": "母线负荷转供母联操作要求",
+      "equipment_tags": ["10kV_BUS_I", "10kV_BUS_II", "BUS_TIE_100"],
+      "answer_status": "ANSWERED",
+      "answer_text": "1. 确认母联断路器在合位后逐路倒换间隔隔离开关（签发时依据旧版3.1.1）。",
+      "calibrated_confidence": 0.66,
+      "clause": {
+        "clause_id": "CL-HO-LOAD-OLD",
+        "procedure_code": "DL-OP-HO-BUS-LOAD",
+        "version_label": "v1.0",
+        "clause_no": "3.1.1",
+        "sentence": "母线负荷转供时，确认母联断路器在合位后可逐路倒换间隔，旧版未要求逐相核对三相电流平衡与红外测温。",
+        "quoted_excerpt": "确认母联断路器在合位后可逐路倒换间隔"
+      }
+    }
+  ],
+  "version_change": {
+    "procedure_code": "DL-OP-HO-BUS-LOAD",
+    "old_version_label": "v1.0",
+    "expected_old_lock_rev": 1,
+    "new_version_label": "v2.0",
+    "effective_from": "2026-12-04T10:00:00Z",
+    "effective_to": null,
+    "title": "东城35kV站母线负荷转供规程（换版修订）",
+    "clauses": [
+      {
+        "clause_id": "CL-HO-LOAD-NEW",
+        "clause_no": "3.1.1",
+        "equipment_tags": ["10kV_BUS_I", "10kV_BUS_II", "BUS_TIE_100", "INFRARED_SCAN"],
+        "exposure_rank": 4,
+        "text": "母线负荷转供前，必须逐相核对母联三相电流平衡并完成母联隔离开关红外测温，确认无异常后按操作票逐路倒换间隔；严禁在电流不平衡时拉合隔离开关。"
+      }
+    ]
+  }
+}

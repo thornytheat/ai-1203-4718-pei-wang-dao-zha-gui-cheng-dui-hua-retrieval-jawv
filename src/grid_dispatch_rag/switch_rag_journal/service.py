@@ -271,6 +271,25 @@ class SwitchRagJournal:
             reasons=tuple(dict.fromkeys(reasons)),
         )
 
+    def duty_handover_service(self):
+        """懒加载值班交接单服务（M8），复用本台账绑定的 ACL/规程存储与同一 SQLite 库。"""
+        from grid_dispatch_rag.duty_handover import DutyHandoverService
+
+        return DutyHandoverService(
+            self._db_path,
+            journal=self,
+            acl_store=self._acl_store,
+            proc_index=self._proc_index,
+        )
+
+    def export_duty_handover(self, request: Any = None, **kwargs: Any):
+        """从本台账导出并签发值班交接单（duty_handover 门面）。"""
+        return self.duty_handover_service().export_handover(request, **kwargs)
+
+    def export_handover_sheet(self, request: Any = None, **kwargs: Any):
+        """export_duty_handover 的命名别名。"""
+        return self.export_duty_handover(request, **kwargs)
+
     def export_atomic_json(
         self,
         output_path: str | Path,

@@ -8,6 +8,12 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from grid_dispatch_rag.config import RuntimeConfig
+from grid_dispatch_rag.duty_handover import (
+    HandoverAuthorizationError,
+    HandoverIdempotencyConflict,
+    HandoverNotFoundError,
+    HandoverValidationError,
+)
 from grid_dispatch_rag.pipeline import GridDispatchRagPipeline
 from grid_dispatch_rag.procedure_ver_index import (
     EffectiveOverlapError,
@@ -33,7 +39,17 @@ ROUTE_CATALOG: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/sessions/ask", "summary": "执行多轮倒闸规程对话检索与重检"},
     {"method": "GET", "path": "/api/sessions/{session_id}/audit", "summary": "审计会话历史依据单现行状态"},
     {"method": "POST", "path": "/api/journal/export", "summary": "原子导出问答台账 JSON 快照"},
+    {"method": "POST", "path": "/api/handover/export", "summary": "从台账导出并签发值班交接单（权限过滤+前提裁决+幂等）"},
+    {"method": "GET", "path": "/api/handover", "summary": "查询已签发值班交接单列表"},
+    {"method": "GET", "path": "/api/handover/premises", "summary": "查询交接引证前提登记库"},
+    {"method": "POST", "path": "/api/handover/premises", "summary": "登记引证依赖的前提条件"},
+    {"method": "GET", "path": "/api/handover/{handover_id}", "summary": "获取值班交接单详情与回执"},
+    {"method": "GET", "path": "/api/handover/{handover_id}/receipt", "summary": "重新获取签发回执（回执丢失重试不重复签发）"},
+    {"method": "POST", "path": "/api/handover/{handover_id}/issue", "summary": "签发草稿交接单（幂等）"},
+    {"method": "POST", "path": "/api/handover/{handover_id}/review", "summary": "有权复核人还原签发时冻结的引证快照"},
 ]
+
+HANDOVER_PATH_PREFIXES = frozenset({"handover", "duty-handover", "shift-handover", "handover-sheet"})
 
 
 class GridDispatchHttpServer(ThreadingHTTPServer):
@@ -127,7 +143,125 @@ class GridDispatchRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, pipe.audit_session(session_id))
             return
 
+        if len(parts) >= 2 and parts[0] == "api" and parts[1] in HANDOVER_PATH_PREFIXES:
+            self._handle_handover_get(parts[2:], query)
+            return
+
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"未找到路由: {path}"})
+
+    def _handle_handover_get(self, rest: list[str], query: dict[str, list[str]]) -> None:
+        pipe = self.server.pipeline
+        service = pipe.handover_service
+        try:
+            if not rest:
+                sheets = service.list_handovers(
+                    status=query.get("status", [None])[0],
+                    successor_operator_id=query.get("successor_operator_id", [None])[0],
+                )
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"count": len(sheets), "handovers": [sheet.to_dict() for sheet in sheets]},
+                )
+                return
+            if rest[0] == "premises":
+                premises = service.list_premises()
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"count": len(premises), "premises": [premise.to_dict() for premise in premises]},
+                )
+                return
+            handover_id = rest[0]
+            if len(rest) == 1:
+                sheet = service.get_handover(handover_id)
+                self._send_json(HTTPStatus.OK, sheet.to_dict())
+                return
+            if len(rest) == 2 and rest[1] == "receipt":
+                receipt = service.get_receipt(handover_id)
+                self._send_json(HTTPStatus.OK, receipt.to_dict())
+                return
+            if len(rest) == 2 and rest[1] == "review":
+                reviewer_id = query.get("reviewer_operator_id", [""])[0]
+                reconstruction = service.reconstruct_citations(
+                    handover_id, reviewer_operator_id=reviewer_id
+                )
+                self._send_json(HTTPStatus.OK, reconstruction.to_dict())
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"未找到交接单路由: /api/handover/{'/'.join(rest)}"})
+        except HandoverAuthorizationError as exc:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+        except HandoverNotFoundError as exc:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+        except (HandoverValidationError, ValueError) as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+
+    def _handle_handover_post(self, path: str, body: dict[str, Any]) -> bool:
+        pipe = self.server.pipeline
+        service = pipe.handover_service
+        normalized = path.rstrip("/")
+        export_paths = {
+            "/api/handover/export",
+            "/api/duty-handover/export",
+            "/api/shift-handover/export",
+            "/api/handover-sheet/export",
+            "/api/journal/handover/export",
+        }
+        if normalized in export_paths:
+            request_body = dict(body)
+            filename = request_body.pop("filename", None) or request_body.pop("output_filename", None)
+            output_path = request_body.pop("output_path", None)
+            sheet = service.export_handover(request_body)
+            file_manifest = None
+            if output_path:
+                file_manifest = service.write_sheet_json(sheet, output_path)
+            elif filename:
+                target = pipe.config.data_dir / Path(str(filename)).name
+                file_manifest = service.write_sheet_json(sheet, target)
+            payload = sheet.to_dict()
+            if file_manifest is not None:
+                payload["file_manifest"] = file_manifest
+            status = HTTPStatus.OK if sheet.replayed else HTTPStatus.CREATED
+            self._send_json(status, payload)
+            return True
+
+        if normalized in {"/api/handover/premises", "/api/duty-handover/premises"}:
+            if "premise_id" in body:
+                premise = service.register_premise(body)
+                registered = [premise.to_dict()]
+            else:
+                registered = [
+                    service.register_premise(item).to_dict()
+                    for item in body.get("premises", [])
+                    if isinstance(item, dict)
+                ]
+            self._send_json(HTTPStatus.CREATED, {"premises": registered})
+            return True
+
+        parts = [seg for seg in normalized.split("/") if seg]
+        # /api/handover/{id}/issue | /review （兼容各前缀别名）
+        if (
+            len(parts) == 4
+            and parts[0] == "api"
+            and parts[1] in HANDOVER_PATH_PREFIXES
+            and parts[3] in {"issue", "review"}
+        ):
+            handover_id = parts[2]
+            action = parts[3]
+            if action == "issue":
+                sheet = service.issue_handover(
+                    handover_id,
+                    idempotency_key=body.get("idempotency_key"),
+                    issuer_operator_id=body.get("issuer_operator_id"),
+                )
+                self._send_json(HTTPStatus.OK, sheet.to_dict())
+                return True
+            reconstruction = service.reconstruct_citations(
+                handover_id,
+                reviewer_operator_id=str(body.get("reviewer_operator_id", "")),
+            )
+            self._send_json(HTTPStatus.OK, reconstruction.to_dict())
+            return True
+
+        return False
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -207,10 +341,22 @@ class GridDispatchRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, manifest.to_dict())
                 return
 
+            if self._handle_handover_post(path, body):
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"未找到路由: {path}"})
-        except (StaleAclVersionError, StaleProcedureVersionError, EffectiveOverlapError) as exc:
+        except (
+            StaleAclVersionError,
+            StaleProcedureVersionError,
+            EffectiveOverlapError,
+            HandoverIdempotencyConflict,
+        ) as exc:
             self._send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
-        except (AclValidationError, ProcedureValidationError, KeyError, ValueError, json.JSONDecodeError) as exc:
+        except HandoverAuthorizationError as exc:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+        except HandoverNotFoundError as exc:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+        except (AclValidationError, ProcedureValidationError, HandoverValidationError, KeyError, ValueError, json.JSONDecodeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
 
 
